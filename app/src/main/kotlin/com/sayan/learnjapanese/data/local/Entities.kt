@@ -17,3 +17,9 @@ data class LessonProgress(
     val learnedItems: Set<String> = emptySet(),
     val updatedAt: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "quiz_stats")
+data class QuizStats(
+    @PrimaryKey val id: Int = 1,
+    val bestScore: Int = 0,
+)

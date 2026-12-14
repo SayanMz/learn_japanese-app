@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.sayan.learnjapanese.R
 import com.sayan.learnjapanese.data.alphabet
 import com.sayan.learnjapanese.data.animals
+import com.sayan.learnjapanese.data.katakana
 import com.sayan.learnjapanese.data.local.AppDatabase
 import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.ui.components.LearningGrid
@@ -111,7 +112,9 @@ private fun NavigationGraph(navController: androidx.navigation.NavHostController
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable<HomeRoute> { HomeScreen { navController.navigateRoute(it) } }
         composable<TranslatorRoute> { TranslatorScreen(ttsHelper, repository = repository) }
+        composable<QuizRoute> { QuizScreen(ttsHelper, { navController.popBackStack() }, repository) }
         composable<HiraganaRoute> { HiraganaScreen({ navController.navigateRoute(it) }) { navController.popBackStack() } }
+        composable<KatakanaRoute> { LearningGrid("Learning Katakana", katakana, "learnedKatakana", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository) }
         composable<AlphabetsRoute> { LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository) }
         composable<NumbersRoute> { NumbersScreen({ navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, repository) }
         composable<WordsRoute> { WordsScreen({ navController.navigateRoute(it) }) { navController.popBackStack() } }
@@ -125,6 +128,8 @@ private fun NavigationGraph(navController: androidx.navigation.NavHostController
 private fun androidx.navigation.NavHostController.navigateRoute(page: String) {
     when (page) {
         "hiragana" -> navigate(HiraganaRoute)
+        "katakana" -> navigate(KatakanaRoute)
+        "quiz" -> navigate(QuizRoute)
         "alphabets" -> navigate(AlphabetsRoute)
         "numbers" -> navigate(NumbersRoute)
         "words" -> navigate(WordsRoute)

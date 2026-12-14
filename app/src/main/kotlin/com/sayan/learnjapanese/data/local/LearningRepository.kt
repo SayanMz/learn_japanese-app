@@ -37,4 +37,12 @@ class LearningRepository(private val database: AppDatabase) {
         database.savedTranslationDao().insert(SavedTranslation(sourceText = source, japaneseText = japanese))
 
     suspend fun deleteTranslation(id: Long) = database.savedTranslationDao().delete(id)
+
+    fun observeQuizStats(): Flow<QuizStats> =
+        database.quizStatsDao().observe().map { it ?: QuizStats() }
+
+    suspend fun saveBestQuizScore(score: Int) {
+        val current = database.quizStatsDao().get()?.bestScore ?: 0
+        if (score > current) database.quizStatsDao().upsert(QuizStats(bestScore = score))
+    }
 }

@@ -35,3 +35,15 @@ interface SavedTranslationDao {
     @Query("DELETE FROM saved_translations")
     suspend fun clear()
 }
+
+@Dao
+interface QuizStatsDao {
+    @Query("SELECT * FROM quiz_stats WHERE id = 1 LIMIT 1")
+    suspend fun get(): QuizStats?
+
+    @Query("SELECT * FROM quiz_stats WHERE id = 1 LIMIT 1")
+    fun observe(): Flow<QuizStats?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(stats: QuizStats)
+}

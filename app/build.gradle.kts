@@ -102,6 +102,8 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.serialization.json)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     ksp(libs.room.compiler)
     ksp(libs.hilt.compiler)
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))

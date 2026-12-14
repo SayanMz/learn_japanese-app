@@ -10,3 +10,6 @@
 # Hilt and Kotlin serialization use generated metadata and serializers.
 -keep class dagger.hilt.** { *; }
 -keep class kotlinx.serialization.** { *; }
+# Glance discovers widget receivers and action callbacks from the manifest.
+-keep class com.sayan.learnjapanese.widget.** { *; }
+-keep class androidx.glance.** { *; }

@@ -6,6 +6,7 @@ import com.sayan.learnjapanese.data.local.AppDatabase
 import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.data.local.LessonProgressDao
 import com.sayan.learnjapanese.data.local.SavedTranslationDao
+import com.sayan.learnjapanese.data.local.QuizStatsDao
 import com.sayan.learnjapanese.data.TranslateService
 import com.sayan.learnjapanese.util.TextToSpeechHelper
 import dagger.Module
@@ -24,6 +25,7 @@ object AppModule {
 
     @Provides fun provideLessonProgressDao(database: AppDatabase): LessonProgressDao = database.lessonProgressDao()
     @Provides fun provideSavedTranslationDao(database: AppDatabase): SavedTranslationDao = database.savedTranslationDao()
+    @Provides fun provideQuizStatsDao(database: AppDatabase): QuizStatsDao = database.quizStatsDao()
 
     @Provides
     @Singleton
