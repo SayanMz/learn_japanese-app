@@ -74,4 +74,12 @@ class LearnJapaneseAppTest {
         assertTrue(prefs.contains("themeModeKey"))
         assertFalse(prefs.getBoolean("themeModeKey", initial) == initial)
     }
+
+    @Test fun fiveTitleTapsPersistNeoTokyoTheme() {
+        val prefs = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSharedPreferences("learn_japanese", 0)
+        compose.setContent { LearnJapaneseTheme(dynamicColor = false) { LearnJapaneseApp(helper) } }
+        repeat(5) { compose.onNodeWithText("Learn Japanese").performClick() }
+        assertTrue(prefs.getBoolean("neoTokyoThemeKey", false))
+    }
 }

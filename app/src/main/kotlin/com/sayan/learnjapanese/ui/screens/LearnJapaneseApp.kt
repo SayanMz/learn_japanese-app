@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Home
@@ -20,13 +21,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import com.sayan.learnjapanese.R
 import com.sayan.learnjapanese.data.alphabet
 import com.sayan.learnjapanese.data.animals
@@ -46,23 +51,42 @@ fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper, injectedRepository: Learning
     val repository = remember(injectedRepository, context) { injectedRepository ?: LearningRepository(AppDatabase.get(context)) }
     val prefs = remember { context.getSharedPreferences("learn_japanese", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("themeModeKey", true)) }
+    var neoTokyo by remember { mutableStateOf(prefs.getBoolean("neoTokyoThemeKey", false)) }
+    var titleTaps by remember { mutableIntStateOf(0) }
+    val haptic = LocalHapticFeedback.current
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentEntry?.destination?.route
-    val isHome = currentRoute.isRoute(HomeRoute::class)
-    val isTranslator = currentRoute.isRoute(TranslatorRoute::class)
+    val isHome = currentEntry?.destination?.hasRoute(HomeRoute::class) == true
+    val isTranslator = currentEntry?.destination?.hasRoute(TranslatorRoute::class) == true
     // NavHost installs its graph after the first composition. Keep the shell
     // visible during that frame so the app never renders without its app bar.
     val isRoot = currentEntry == null || isHome || isTranslator
 
-    LearnJapaneseTheme(darkTheme = dark, dynamicColor = false) {
+    LearnJapaneseTheme(darkTheme = dark, dynamicColor = false, neoTokyo = neoTokyo) {
         // Keep one scaffold around the NavHost so the bottom navigation remains
         // mounted while typed destinations are being resolved.
         Scaffold(
             topBar = {
                 if (isRoot) {
                     TopAppBar(
-                        title = { Text("Learn Japanese", fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = englishFont) },
+                        title = {
+                            Text(
+                                "Learn Japanese",
+                                modifier = Modifier.clickable {
+                                    titleTaps++
+                                    if (titleTaps == 5) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        neoTokyo = !neoTokyo
+                                        prefs.edit().putBoolean("neoTokyoThemeKey", neoTokyo).apply()
+                                        titleTaps = 0
+                                        Toast.makeText(context, if (neoTokyo) "Neo-Tokyo mode on" else "Neo-Tokyo mode off", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = englishFont,
+                            )
+                        },
                         actions = {
                             IconButton({
                                 dark = !dark
@@ -108,9 +132,6 @@ fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper, injectedRepository: Learning
     }
 }
 
-private fun String?.isRoute(route: kotlin.reflect.KClass<*>): Boolean =
-    this?.contains(route.simpleName.orEmpty()) == true
-
 @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 private fun NavigationGraph(navController: androidx.navigation.NavHostController, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences, repository: LearningRepository) {
@@ -133,6 +154,7 @@ private fun NavigationGraph(navController: androidx.navigation.NavHostController
         composable<HomeRoute> { HomeScreen { navController.navigateRoute(it) } }
         composable<TranslatorRoute> { TranslatorScreen(ttsHelper, repository = repository) }
         composable<QuizRoute> { QuizScreen(ttsHelper, { navController.popBackStack() }, repository) }
+        composable<TracingRoute> { TracingScreen(ttsHelper, { navController.popBackStack() }) }
         composable<HiraganaRoute> { HiraganaScreen({ navController.navigateRoute(it) }) { navController.popBackStack() } }
         composable<KatakanaRoute> { LearningGrid("Learning Katakana", katakana, "learnedKatakana", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository) }
         composable<AlphabetsRoute> { LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository) }
@@ -150,6 +172,7 @@ private fun androidx.navigation.NavHostController.navigateRoute(page: String) {
         "hiragana" -> navigate(HiraganaRoute)
         "katakana" -> navigate(KatakanaRoute)
         "quiz" -> navigate(QuizRoute)
+        "tracing" -> navigate(TracingRoute)
         "alphabets" -> navigate(AlphabetsRoute)
         "numbers" -> navigate(NumbersRoute)
         "words" -> navigate(WordsRoute)

@@ -12,3 +12,4 @@ import kotlinx.serialization.Serializable
 @Serializable data object ColorsRoute
 @Serializable data object TranslatorRoute
 @Serializable data object QuizRoute
+@Serializable data object TracingRoute

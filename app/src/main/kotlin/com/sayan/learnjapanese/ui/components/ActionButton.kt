@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.ui.theme.japaneseFont
 
@@ -41,6 +43,7 @@ fun ActionButton(text: String, trailing: String, colors: List<Color>, onClick: (
 
     val currentColors = if (pressed) colors.map { it.copy(alpha = 0.8f) } else colors
     val dark = isSystemInDarkTheme()
+    val haptic = LocalHapticFeedback.current
     val shadowColor = if (dark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.2f)
     val borderColor = if (dark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.12f)
 
@@ -59,7 +62,10 @@ fun ActionButton(text: String, trailing: String, colors: List<Color>, onClick: (
         }
         .border(1.5.dp, borderColor, RoundedCornerShape(30.dp))
         .background(Brush.linearGradient(currentColors))
-        .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+        .clickable(interactionSource = interactionSource, indication = null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
         .padding(horizontal = 25.dp),
         Arrangement.SpaceBetween,
         Alignment.CenterVertically

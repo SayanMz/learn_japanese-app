@@ -67,6 +67,7 @@ fun HomeScreen(go: (String) -> Unit) {
         item { ActionButton("Hiragana", "がな", listOf(Color(0xFFFF80E5), Color(0xFFE040FB))) { go("hiragana") } }
         item { ActionButton("Katakana", "カナ", listOf(Color(0xFF7C4DFF), Color(0xFF448AFF))) { go("katakana") } }
         item { ActionButton("Quiz", "クイズ", listOf(Color(0xFF00B09B), Color(0xFF96C93D))) { go("quiz") } }
+        item { ActionButton("Kana Tracing", "書く", listOf(Color(0xFFFF4081), Color(0xFFFFAB40))) { go("tracing") } }
         item { ActionButton("Kanji", "漢字", listOf(Color(0xFF00B09B), Color(0xFF96C93D))) { Toast.makeText(context, "Kanji coming soon", Toast.LENGTH_SHORT).show() } }
         item { ActionButton("Furigana", "ふが", listOf(Color(0xFFF09819), Color(0xFFEDDE5D))) { Toast.makeText(context, "Furigana coming soon", Toast.LENGTH_SHORT).show() } }
     }

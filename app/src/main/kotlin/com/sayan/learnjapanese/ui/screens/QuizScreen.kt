@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sayan.learnjapanese.data.local.AppDatabase
@@ -35,6 +37,7 @@ fun QuizScreen(ttsHelper: TextToSpeechHelper, back: () -> Unit, repository: Lear
     val appRepository = androidx.compose.runtime.remember(repository, context) { repository ?: LearningRepository(AppDatabase.get(context)) }
     val viewModel: QuizViewModel = viewModel(factory = QuizViewModelFactory(appRepository, ttsHelper))
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val haptic = LocalHapticFeedback.current
     PageTop("Japanese Quiz", back, reset = viewModel::restart) {
         Column(
             Modifier.fillMaxSize().padding(20.dp),
@@ -51,7 +54,17 @@ fun QuizScreen(ttsHelper: TextToSpeechHelper, back: () -> Unit, repository: Lear
                     }
                 }
                 question.choices.forEach { choice ->
-                    Button(onClick = { viewModel.answer(choice) }, enabled = !state.answered, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = {
+                        val correct = choice.jp == question.prompt.jp
+                        val milestone = correct && (state.streak + 1) % 5 == 0
+                        val feedback = when {
+                            milestone -> HapticFeedbackType.LongPress
+                            correct -> HapticFeedbackType.TextHandleMove
+                            else -> HapticFeedbackType.LongPress
+                        }
+                        haptic.performHapticFeedback(feedback)
+                        viewModel.answer(choice)
+                    }, enabled = !state.answered, modifier = Modifier.fillMaxWidth()) {
                         Text(choice.en.ifBlank { choice.romaji }, fontFamily = englishFont)
                     }
                 }
