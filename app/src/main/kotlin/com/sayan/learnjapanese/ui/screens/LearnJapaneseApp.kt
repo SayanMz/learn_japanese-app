@@ -1,14 +1,10 @@
 package com.sayan.learnjapanese.ui.screens
 
 import android.content.SharedPreferences
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Home
@@ -16,6 +12,10 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -32,28 +32,30 @@ import com.sayan.learnjapanese.ui.components.LearningGrid
 import com.sayan.learnjapanese.ui.theme.LearnJapaneseTheme
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.util.TextToSpeechHelper
-import kotlinx.coroutines.launch
+import com.sayan.learnjapanese.ui.navigation.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper) {
+fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper, injectedRepository: LearningRepository? = null) {
     val context = LocalContext.current
-    val repository = remember { LearningRepository(AppDatabase.get(context)) }
+    val repository = remember(injectedRepository, context) { injectedRepository ?: LearningRepository(AppDatabase.get(context)) }
     val prefs = remember { context.getSharedPreferences("learn_japanese", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("themeModeKey", true)) }
-    var page by remember { mutableStateOf("home") }
-    var stack by remember { mutableStateOf(emptyList<String>()) }
-
-    val pagerState = rememberPagerState(pageCount = { 2 })
-    val coroutineScope = rememberCoroutineScope()
-
-    fun go(p: String) { stack = stack + page; page = p }
-    fun back() { if (stack.isNotEmpty()) { page = stack.last(); stack = stack.dropLast(1) } }
+    val navController = rememberNavController()
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentEntry?.destination?.route
+    val isHome = currentRoute.isRoute(HomeRoute::class)
+    val isTranslator = currentRoute.isRoute(TranslatorRoute::class)
+    // NavHost installs its graph after the first composition. Keep the shell
+    // visible during that frame so the app never renders without its app bar.
+    val isRoot = currentEntry == null || isHome || isTranslator
 
     LearnJapaneseTheme(darkTheme = dark, dynamicColor = false) {
-        if (stack.isEmpty() && (page == "home" || page == "translate")) {
-            Scaffold(
-                topBar = {
+        // Keep one scaffold around the NavHost so the bottom navigation remains
+        // mounted while typed destinations are being resolved.
+        Scaffold(
+            topBar = {
+                if (isRoot) {
                     TopAppBar(
                         title = { Text("Learn Japanese", fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = englishFont) },
                         actions = {
@@ -63,52 +65,70 @@ fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper) {
                             }) { Icon(if (dark) Icons.Default.DarkMode else Icons.Default.LightMode, "Toggle dark mode") }
                         }
                     )
-                },
-                bottomBar = {
+                }
+            },
+            bottomBar = {
+                if (isRoot) {
                     NavigationBar {
                         NavigationBarItem(
-                            selected = pagerState.currentPage == 0,
+                            selected = isHome,
                             onClick = {
-                                page = "home"
-                                coroutineScope.launch { pagerState.animateScrollToPage(0, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
+                                navController.navigate(HomeRoute) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
-                            icon = { Icon(Icons.Default.Home, null) },
+                            icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
                             label = { Text("Homepage", fontFamily = englishFont) }
                         )
                         NavigationBarItem(
-                            selected = pagerState.currentPage == 1,
+                            selected = isTranslator,
                             onClick = {
-                                page = "translate"
-                                coroutineScope.launch { pagerState.animateScrollToPage(1, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
+                                navController.navigate(TranslatorRoute) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
-                            icon = { Icon(Icons.Default.Translate, null) },
+                            icon = { Icon(Icons.Default.Translate, contentDescription = "Translator") },
                             label = { Text("Google Translate", fontFamily = englishFont) }
                         )
                     }
                 }
-            ) { pad ->
-                Box(Modifier.padding(pad)) {
-                    HorizontalPager(state = pagerState) { currentPage ->
-                        if (currentPage == 0) HomeScreen(::go) else TranslatorScreen(ttsHelper, repository = repository)
-                    }
-                }
             }
-        } else {
-            Screen(page, ::go, ::back, ttsHelper, prefs, repository)
+        ) { pad ->
+            Box(Modifier.padding(pad)) { NavigationGraph(navController, ttsHelper, prefs, repository) }
         }
     }
 }
 
+private fun String?.isRoute(route: kotlin.reflect.KClass<*>): Boolean =
+    this?.contains(route.simpleName.orEmpty()) == true
+
 @Composable
-private fun Screen(page: String, go: (String) -> Unit, back: () -> Unit, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences, repository: LearningRepository) {
-    when (page) {
-        "hiragana" -> HiraganaScreen(go, back)
-        "alphabets" -> LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", back, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository)
-        "numbers" -> NumbersScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs, repository)
-        "words" -> WordsScreen(go, back)
-        "animals" -> LearningGrid("Animal Names", animals, "learnedAnimals", back, { ttsHelper.speak(it, "ja-JP") }, prefs, false, {
+private fun NavigationGraph(navController: androidx.navigation.NavHostController, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences, repository: LearningRepository) {
+    NavHost(navController = navController, startDestination = HomeRoute) {
+        composable<HomeRoute> { HomeScreen { navController.navigateRoute(it) } }
+        composable<TranslatorRoute> { TranslatorScreen(ttsHelper, repository = repository) }
+        composable<HiraganaRoute> { HiraganaScreen({ navController.navigateRoute(it) }) { navController.popBackStack() } }
+        composable<AlphabetsRoute> { LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository) }
+        composable<NumbersRoute> { NumbersScreen({ navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, repository) }
+        composable<WordsRoute> { WordsScreen({ navController.navigateRoute(it) }) { navController.popBackStack() } }
+        composable<AnimalsRoute> { LearningGrid("Animal Names", animals, "learnedAnimals", { navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, false, {
             Icon(painterResource(R.drawable.ic_dog), null, modifier = Modifier.size(24.dp), tint = if (isSystemInDarkTheme()) Color.White else Color.Black)
-        }, repository)
-        "colors" -> ColorsScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs, repository)
+        }, repository) }
+        composable<ColorsRoute> { ColorsScreen({ navController.popBackStack() }, { ttsHelper.speak(it, "ja-JP") }, prefs, repository) }
+    }
+}
+
+private fun androidx.navigation.NavHostController.navigateRoute(page: String) {
+    when (page) {
+        "hiragana" -> navigate(HiraganaRoute)
+        "alphabets" -> navigate(AlphabetsRoute)
+        "numbers" -> navigate(NumbersRoute)
+        "words" -> navigate(WordsRoute)
+        "animals" -> navigate(AnimalsRoute)
+        "colors" -> navigate(ColorsRoute)
     }
 }

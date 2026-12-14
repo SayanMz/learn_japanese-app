@@ -7,3 +7,6 @@
 # annotations and generated code; keep them available to the shrinker.
 -keep class com.sayan.learnjapanese.data.local.** { *; }
 -keep @androidx.room.Entity class * { *; }
+# Hilt and Kotlin serialization use generated metadata and serializers.
+-keep class dagger.hilt.** { *; }
+-keep class kotlinx.serialization.** { *; }

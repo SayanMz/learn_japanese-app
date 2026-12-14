@@ -6,7 +6,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-suspend fun translate(text: String, endpoint: String = "https://translate.googleapis.com/translate_a/single") = withContext(Dispatchers.IO) {
+class TranslateService(
+    private val overrideTranslator: (suspend (String) -> String)? = null,
+) {
+    suspend fun translate(text: String, endpoint: String = DEFAULT_ENDPOINT): String {
+        overrideTranslator?.let { return it(text) }
+        return translateRequest(text, endpoint)
+    }
+}
+
+suspend fun translate(text: String, endpoint: String = DEFAULT_ENDPOINT): String = translateRequest(text, endpoint)
+
+private suspend fun translateRequest(text: String, endpoint: String) = withContext(Dispatchers.IO) {
     if (text.trim().isEmpty()) return@withContext "Please type only english words"
     var connection: HttpURLConnection? = null
     try {
@@ -24,6 +35,8 @@ suspend fun translate(text: String, endpoint: String = "https://translate.google
         connection?.disconnect()
     }
 }
+
+private const val DEFAULT_ENDPOINT = "https://translate.googleapis.com/translate_a/single"
 
 private fun parseTranslation(body: String): String {
     val value = Regex("""\[\s*\[\s*\[\s*\"((?:\\.|[^\"\\])*)""").find(body)?.groupValues?.get(1)

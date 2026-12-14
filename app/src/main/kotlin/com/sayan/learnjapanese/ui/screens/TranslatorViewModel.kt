@@ -1,10 +1,12 @@
 package com.sayan.learnjapanese.ui.screens
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.data.local.SavedTranslation
+import com.sayan.learnjapanese.data.TranslateService
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,13 +21,19 @@ data class TranslatorUiState(
     val savedHistory: List<SavedTranslation> = emptyList(),
 )
 
-class TranslatorViewModel(
+@HiltViewModel
+class TranslatorViewModel @Inject constructor(
     private val repository: LearningRepository,
-    private val translator: suspend (String) -> String,
-    initialResult: String = "",
+    private val translateService: TranslateService,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(TranslatorUiState(result = initialResult))
+    private val translator: suspend (String) -> String = translateService::translate
+    private val _uiState = MutableStateFlow(TranslatorUiState())
     val uiState: StateFlow<TranslatorUiState> = _uiState.asStateFlow()
+
+    constructor(repository: LearningRepository, translator: suspend (String) -> String, initialResult: String = "") :
+        this(repository, TranslateService(translator)) {
+        _uiState.value = TranslatorUiState(result = initialResult)
+    }
 
     init {
         viewModelScope.launch {
@@ -71,9 +79,10 @@ class TranslatorViewModel(
         private val repository: LearningRepository,
         private val translator: suspend (String) -> String,
         private val initialResult: String = "",
-    ) : ViewModelProvider.Factory {
+    ) : androidx.lifecycle.ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             TranslatorViewModel(repository, translator, initialResult) as T
     }
+
 }

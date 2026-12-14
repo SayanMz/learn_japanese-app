@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sayan.learnjapanese.data.local.LearningRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,16 +17,23 @@ data class LessonUiState(
     val loading: Boolean = true,
 )
 
-class LessonViewModel(
+@HiltViewModel
+class LessonViewModel @Inject constructor(
     private val repository: LearningRepository,
-    private val lessonKey: String,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LessonUiState())
     val uiState: StateFlow<LessonUiState> = _uiState.asStateFlow()
+    private var lessonKey: String? = null
 
-    init {
+    constructor(repository: LearningRepository, lessonKey: String) : this(repository) {
+        configure(lessonKey)
+    }
+
+    fun configure(key: String) {
+        if (lessonKey == key) return
+        lessonKey = key
         viewModelScope.launch {
-            repository.observeLearnedItems(lessonKey).collect { learned ->
+            repository.observeLearnedItems(key).collect { learned ->
                 _uiState.update { it.copy(learnedItems = learned, loading = false) }
             }
         }
@@ -32,16 +41,16 @@ class LessonViewModel(
 
     fun markLearned(item: String) {
         _uiState.update { it.copy(learnedItems = it.learnedItems + item, loading = false) }
-        viewModelScope.launch { repository.markLearned(lessonKey, item) }
+        lessonKey?.let { key -> viewModelScope.launch { repository.markLearned(key, item) } }
     }
 
     fun reset() {
         _uiState.update { it.copy(learnedItems = emptySet(), loading = false) }
-        viewModelScope.launch { repository.clearLesson(lessonKey) }
+        lessonKey?.let { key -> viewModelScope.launch { repository.clearLesson(key) } }
     }
 
     fun seedIfEmpty(items: Set<String>) {
-        if (items.isNotEmpty() && uiState.value.learnedItems.isEmpty()) viewModelScope.launch { repository.replaceLearned(lessonKey, items) }
+        lessonKey?.let { key -> if (items.isNotEmpty() && uiState.value.learnedItems.isEmpty()) viewModelScope.launch { repository.replaceLearned(key, items) } }
     }
 
     class Factory(private val repository: LearningRepository, private val lessonKey: String) : ViewModelProvider.Factory {
