@@ -1,1 +1,5 @@
-# Android and Compose supply the required keep rules through their dependencies.
+# Translation uses a regex parser and does not depend on JSON reflection.
+# Keep the Android TTS callback types used by platform implementations.
+-keep class android.speech.tts.** { *; }
+# Keep Compose font provider metadata and certificates referenced by resources.
+-keep class androidx.compose.ui.text.googlefonts.** { *; }

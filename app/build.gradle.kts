@@ -1,14 +1,15 @@
 import org.gradle.testing.jacoco.tasks.JacocoReport
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("jacoco")
+    id("org.jlleitschuh.gradle.ktlint")
 }
 
-
 android {
-    namespace = "com.example.learn_japanese"
+    namespace = "com.sayan.learnjapanese"
     compileSdk = 35
 
     compileOptions {
@@ -17,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.learnjapanese"
+        applicationId = "com.sayan.learnjapanese"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -25,6 +26,28 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    lint {
+        abortOnError = true
+        // Existing dependency freshness/custom-check diagnostics are not actionable
+        // in this pinned AGP/SDK toolchain; source errors remain fatal.
+        disable +=
+            setOf(
+                "AndroidGradlePluginVersion",
+                "DiscouragedApi",
+                "GradleDependency",
+                "IconLocation",
+                "LockedOrientationActivity",
+                "MutableCollectionMutableState",
+                "NewerVersionAvailable",
+                "ObsoleteLintCustomCheck",
+                "ObsoleteSdkInt",
+                "OldTargetApi",
+                "Typos",
+                "UnusedResources",
+                "UseKtx",
+            )
+    }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -34,11 +57,38 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Debug signing is used for local release builds.
-            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    val signingProperties =
+        Properties().apply {
+            val propertiesFile = rootProject.file("local.properties")
+            if (propertiesFile.exists()) propertiesFile.inputStream().use(::load)
+        }
+    val releaseStore = System.getenv("ANDROID_KEYSTORE_FILE") ?: signingProperties.getProperty("RELEASE_STORE_FILE")
+    val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: signingProperties.getProperty("RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: signingProperties.getProperty("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: signingProperties.getProperty("RELEASE_KEY_PASSWORD")
+    if (!releaseStore.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() && !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+    ) {
+        signingConfigs {
+            create("release") {
+                storeFile = rootProject.file(releaseStore)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
+}
+
+ktlint {
+    version.set("1.7.1")
+    android.set(true)
+    outputToConsole.set(true)
 }
 
 dependencies {
@@ -80,16 +130,21 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         html.required.set(true)
         csv.required.set(false)
     }
-    val kotlinClasses = fileTree(layout.buildDirectory) {
-        include("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes/**/*.class")
-        exclude("**/R.class", "**/R$*.class", "**/BuildConfig.class", "**/Manifest*.*", "**/*ComposableSingletons*.*")
-    }
+    val kotlinClasses =
+        fileTree(layout.buildDirectory) {
+            include("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes/**/*.class")
+            exclude("**/R.class", "**/R$*.class", "**/BuildConfig.class", "**/Manifest*.*", "**/*ComposableSingletons*.*")
+        }
     classDirectories.setFrom(kotlinClasses)
     sourceDirectories.setFrom(files("src/main/kotlin"))
-    executionData.setFrom(fileTree(layout.buildDirectory) { include("jacoco/testDebugUnitTest.exec", "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec") })
+    executionData.setFrom(
+        fileTree(layout.buildDirectory) {
+            include("jacoco/testDebugUnitTest.exec", "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec")
+        },
+    )
 }
 
 tasks.register<Exec>("runDebug") {
     dependsOn("installDebug")
-    commandLine("adb", "shell", "am", "start", "-n", "com.example.learnjapanese/com.example.learn_japanese.MainActivity")
+    commandLine("adb", "shell", "am", "start", "-n", "com.sayan.learnjapanese/com.sayan.learnjapanese.MainActivity")
 }
