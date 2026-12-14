@@ -13,3 +13,7 @@
 # Glance discovers widget receivers and action callbacks from the manifest.
 -keep class com.sayan.learnjapanese.widget.** { *; }
 -keep class androidx.glance.** { *; }
+# WorkManager locates Hilt workers and their generated assisted factories.
+-keep class androidx.work.** { *; }
+-keep class com.sayan.learnjapanese.worker.** { *; }
+-keep @androidx.hilt.work.HiltWorker class * { *; }

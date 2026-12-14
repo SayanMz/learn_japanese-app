@@ -104,8 +104,11 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.hilt.work)
     ksp(libs.room.compiler)
     ksp(libs.hilt.compiler)
+    ksp(libs.hilt.work.compiler)
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.ui:ui")
@@ -125,6 +128,7 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation(libs.room.testing)
     testImplementation(libs.hilt.android.testing)
+    testImplementation(libs.work.testing)
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 

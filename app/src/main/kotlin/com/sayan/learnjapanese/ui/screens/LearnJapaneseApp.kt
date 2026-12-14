@@ -2,6 +2,10 @@ package com.sayan.learnjapanese.ui.screens
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -107,9 +111,25 @@ fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper, injectedRepository: Learning
 private fun String?.isRoute(route: kotlin.reflect.KClass<*>): Boolean =
     this?.contains(route.simpleName.orEmpty()) == true
 
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 private fun NavigationGraph(navController: androidx.navigation.NavHostController, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences, repository: LearningRepository) {
-    NavHost(navController = navController, startDestination = HomeRoute) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        enterTransition = {
+            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(280)) + fadeIn(tween(280))
+        },
+        exitTransition = {
+            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(280)) + fadeOut(tween(220))
+        },
+        popEnterTransition = {
+            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(280)) + fadeIn(tween(280))
+        },
+        popExitTransition = {
+            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(280)) + fadeOut(tween(220))
+        },
+    ) {
         composable<HomeRoute> { HomeScreen { navController.navigateRoute(it) } }
         composable<TranslatorRoute> { TranslatorScreen(ttsHelper, repository = repository) }
         composable<QuizRoute> { QuizScreen(ttsHelper, { navController.popBackStack() }, repository) }
