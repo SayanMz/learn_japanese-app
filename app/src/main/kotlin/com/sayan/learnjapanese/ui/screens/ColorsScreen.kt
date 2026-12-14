@@ -23,23 +23,31 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayan.learnjapanese.data.colors
+import com.sayan.learnjapanese.data.local.AppDatabase
+import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.ui.components.PageTop
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.ui.theme.japaneseFont
 
 @Composable
-fun ColorsScreen(back: () -> Unit, speak: (String) -> Unit, prefs: SharedPreferences) {
+fun ColorsScreen(back: () -> Unit, speak: (String) -> Unit, prefs: SharedPreferences, repository: LearningRepository? = null) {
     val context = LocalContext.current
-    var learned by remember { mutableStateOf(prefs.getStringSet("learnedColors", emptySet())!!.toMutableSet()) }
+    val lessonRepository = remember(repository, context) { repository ?: LearningRepository(AppDatabase.get(context)) }
+    val lessonViewModel: LessonViewModel = viewModel(factory = LessonViewModel.Factory(lessonRepository, "learnedColors"))
+    val lessonState by lessonViewModel.uiState.collectAsStateWithLifecycle()
+    val learned = lessonState.learnedItems
+    LaunchedEffect(Unit) { lessonRepository.migrateLegacyProgress(prefs, "learnedColors") }
     val isDark = isSystemInDarkTheme()
 
-    PageTop("Color Vocabulary", back, reset = { learned = emptySet<String>().toMutableSet(); prefs.edit().remove("learnedColors").apply(); Toast.makeText(context, "Progress reset", Toast.LENGTH_SHORT).show() }) {
+    PageTop("Color Vocabulary", back, reset = { lessonViewModel.reset(); prefs.edit().remove("learnedColors").apply(); Toast.makeText(context, "Progress reset", Toast.LENGTH_SHORT).show() }) {
         BoxWithConstraints {
             val cols = if (maxWidth < 520.dp) 2 else 3
             LazyVerticalGrid(GridCells.Fixed(cols), Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(colors) { e ->
                     val isLearned = learned.contains(e.en)
-                    Box(Modifier.aspectRatio(if (cols == 2) 0.95f else 0.85f).clip(RoundedCornerShape(25.dp)).background(if (isDark) Color(0xFF212121) else Color.White).border(5.dp, if (isLearned) Color.Green else Color.Blue, RoundedCornerShape(25.dp)).clickable { speak(e.jp); learned = (learned + e.en).toMutableSet(); prefs.edit().putStringSet("learnedColors", learned).apply() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.aspectRatio(if (cols == 2) 0.95f else 0.85f).clip(RoundedCornerShape(25.dp)).background(if (isDark) Color(0xFF212121) else Color.White).border(5.dp, if (isLearned) Color.Green else Color.Blue, RoundedCornerShape(25.dp)).clickable { speak(e.jp); lessonViewModel.markLearned(e.en); prefs.edit().putStringSet("learnedColors", learned + e.en).apply() }, contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxSize().padding(12.dp)) {
                             Box(Modifier.size(50.dp).clip(RoundedCornerShape(50)).background(colorFor(e.en)).border(2.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50)))
                             Text(e.jp, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = japaneseFont, color = if (isDark) Color.White else Color.Black.copy(0.87f))

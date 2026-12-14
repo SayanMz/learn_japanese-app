@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import com.sayan.learnjapanese.R
 import com.sayan.learnjapanese.data.alphabet
 import com.sayan.learnjapanese.data.animals
+import com.sayan.learnjapanese.data.local.AppDatabase
+import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.ui.components.LearningGrid
 import com.sayan.learnjapanese.ui.theme.LearnJapaneseTheme
 import com.sayan.learnjapanese.ui.theme.englishFont
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper) {
     val context = LocalContext.current
+    val repository = remember { LearningRepository(AppDatabase.get(context)) }
     val prefs = remember { context.getSharedPreferences("learn_japanese", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("themeModeKey", true)) }
     var page by remember { mutableStateOf("home") }
@@ -86,26 +89,26 @@ fun LearnJapaneseApp(ttsHelper: TextToSpeechHelper) {
             ) { pad ->
                 Box(Modifier.padding(pad)) {
                     HorizontalPager(state = pagerState) { currentPage ->
-                        if (currentPage == 0) HomeScreen(::go) else TranslatorScreen(ttsHelper)
+                        if (currentPage == 0) HomeScreen(::go) else TranslatorScreen(ttsHelper, repository = repository)
                     }
                 }
             }
         } else {
-            Screen(page, ::go, ::back, ttsHelper, prefs)
+            Screen(page, ::go, ::back, ttsHelper, prefs, repository)
         }
     }
 }
 
 @Composable
-private fun Screen(page: String, go: (String) -> Unit, back: () -> Unit, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences) {
+private fun Screen(page: String, go: (String) -> Unit, back: () -> Unit, ttsHelper: TextToSpeechHelper, prefs: SharedPreferences, repository: LearningRepository) {
     when (page) {
         "hiragana" -> HiraganaScreen(go, back)
-        "alphabets" -> LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", back, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null)
-        "numbers" -> NumbersScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs)
+        "alphabets" -> LearningGrid("Learning Hiragana", alphabet, "learnedHiragana", back, { ttsHelper.speak(it, "ja-JP") }, prefs, true, null, repository)
+        "numbers" -> NumbersScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs, repository)
         "words" -> WordsScreen(go, back)
-        "animals" -> LearningGrid("Animal Names", animals, "learnedAnimals", back, { ttsHelper.speak(it, "ja-JP") }, prefs, false) {
+        "animals" -> LearningGrid("Animal Names", animals, "learnedAnimals", back, { ttsHelper.speak(it, "ja-JP") }, prefs, false, {
             Icon(painterResource(R.drawable.ic_dog), null, modifier = Modifier.size(24.dp), tint = if (isSystemInDarkTheme()) Color.White else Color.Black)
-        }
-        "colors" -> ColorsScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs)
+        }, repository)
+        "colors" -> ColorsScreen(back, { ttsHelper.speak(it, "ja-JP") }, prefs, repository)
     }
 }

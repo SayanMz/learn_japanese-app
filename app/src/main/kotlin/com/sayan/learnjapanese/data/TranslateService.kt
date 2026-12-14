@@ -14,6 +14,8 @@ suspend fun translate(text: String, endpoint: String = "https://translate.google
         connection.connectTimeout = 5_000
         connection.readTimeout = 5_000
         connection.requestMethod = "GET"
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("User-Agent", "LearnJapanese/1.0 Android")
         if (connection.responseCode !in 200..299) return@withContext "Please check your internet connection"
         connection.inputStream.bufferedReader().use { parseTranslation(it.readText()) }
     } catch (e: Exception) {
@@ -26,5 +28,11 @@ suspend fun translate(text: String, endpoint: String = "https://translate.google
 private fun parseTranslation(body: String): String {
     val value = Regex("""\[\s*\[\s*\[\s*\"((?:\\.|[^\"\\])*)""").find(body)?.groupValues?.get(1)
         ?: error("Malformed translation response")
-    return value.replace("\\\"", "\"").replace("\\n", "\n").replace("\\\\", "\\")
+    return value
+        .replace("\\\"", "\"")
+        .replace("\\n", "\n")
+        .replace("\\r", "\r")
+        .replace("\\t", "\t")
+        .replace("\\\\", "\\")
+        .replace(Regex("\\\\u([0-9a-fA-F]{4})")) { match -> match.groupValues[1].toInt(16).toChar().toString() }
 }

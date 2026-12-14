@@ -23,21 +23,29 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayan.learnjapanese.data.numbers
+import com.sayan.learnjapanese.data.local.AppDatabase
+import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.ui.components.PageTop
 import com.sayan.learnjapanese.ui.components.SquareCard
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.util.NumbersGenerator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun NumbersScreen(back: () -> Unit, speak: (String) -> Unit, prefs: SharedPreferences) {
+fun NumbersScreen(back: () -> Unit, speak: (String) -> Unit, prefs: SharedPreferences, repository: LearningRepository? = null) {
     val context = LocalContext.current
     var value by remember { mutableStateOf("") }
     var result by remember { mutableStateOf(" ") }
-    var learned by remember { mutableStateOf(prefs.getStringSet("learnedNumbers", emptySet())!!.toMutableSet()) }
+    val lessonRepository = remember(repository, context) { repository ?: LearningRepository(AppDatabase.get(context)) }
+    val lessonViewModel: LessonViewModel = viewModel(factory = LessonViewModel.Factory(lessonRepository, "learnedNumbers"))
+    val lessonState by lessonViewModel.uiState.collectAsStateWithLifecycle()
+    val learned = lessonState.learnedItems
+    LaunchedEffect(Unit) { lessonRepository.migrateLegacyProgress(prefs, "learnedNumbers") }
     val isDark = isSystemInDarkTheme()
 
     PageTop("Learning Hiragana", back, reset = {
-        learned = mutableSetOf()
+        lessonViewModel.reset()
         prefs.edit().remove("learnedNumbers").apply()
         Toast.makeText(context, "Progress reset", Toast.LENGTH_SHORT).show()
     }) {
@@ -51,8 +59,8 @@ fun NumbersScreen(back: () -> Unit, speak: (String) -> Unit, prefs: SharedPrefer
                 items(numbers) { e ->
                     SquareCard("${e.en}=${e.romaji}", e.jp, learned.contains(e.jp)) {
                         speak(e.jp)
-                        learned = (learned + e.jp).toMutableSet()
-                        prefs.edit().putStringSet("learnedNumbers", learned).apply()
+                        lessonViewModel.markLearned(e.jp)
+                        prefs.edit().putStringSet("learnedNumbers", learned + e.jp).apply()
                     }
                 }
             }

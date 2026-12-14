@@ -3,3 +3,7 @@
 -keep class android.speech.tts.** { *; }
 # Keep Compose font provider metadata and certificates referenced by resources.
 -keep class androidx.compose.ui.text.googlefonts.** { *; }
+# Room entities and generated DAO/database implementations are referenced by
+# annotations and generated code; keep them available to the shrinker.
+-keep class com.sayan.learnjapanese.data.local.** { *; }
+-keep @androidx.room.Entity class * { *; }

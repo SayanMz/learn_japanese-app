@@ -29,33 +29,33 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sayan.learnjapanese.data.local.AppDatabase
+import com.sayan.learnjapanese.data.local.LearningRepository
 import com.sayan.learnjapanese.data.translate
 import com.sayan.learnjapanese.ui.components.ActionButton
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.ui.theme.japaneseFont
 import com.sayan.learnjapanese.util.TextToSpeechHelper
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 
 @Composable
 fun TranslatorScreen(
     ttsHelper: TextToSpeechHelper,
     translationEndpoint: String = "https://translate.googleapis.com/translate_a/single",
     translation: suspend (String) -> String = { text -> translate(text, translationEndpoint) },
-    initialResult: String = ""
+    initialResult: String = "",
+    repository: LearningRepository? = null,
 ) {
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val appRepository = remember(repository, context) { repository ?: LearningRepository(AppDatabase.get(context)) }
+    val translatorViewModel: TranslatorViewModel = viewModel(
+        factory = TranslatorViewModel.Factory(appRepository, translation, initialResult),
+    )
+    val uiState by translatorViewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    var input by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf(initialResult) }
-    var loading by remember { mutableStateOf(false) }
-    var translationJob by remember { mutableStateOf<Job?>(null) }
     val isDark = isSystemInDarkTheme()
-
-    DisposableEffect(Unit) {
-        onDispose { translationJob?.cancel() }
-    }
+    LaunchedEffect(uiState.error) { uiState.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -72,8 +72,8 @@ fun TranslatorScreen(
         ) {
             Row(Modifier.padding(20.dp)) {
                 TextField(
-                    value = input,
-                    onValueChange = { input = it },
+                    value = uiState.input,
+                    onValueChange = translatorViewModel::setInput,
                     modifier = Modifier.weight(1f).height(120.dp),
                     placeholder = { Text("Type something here..", fontFamily = englishFont) },
                     colors = TextFieldDefaults.colors(
@@ -89,13 +89,13 @@ fun TranslatorScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (input.isNotEmpty()) {
-                        IconButton(onClick = { input = "" }, modifier = Modifier.size(36.dp)) {
+                    if (uiState.input.isNotEmpty()) {
+                        IconButton(onClick = translatorViewModel::clearInput, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(20.dp))
                         }
                     }
                     IconButton(
-                        onClick = { ttsHelper.speak(input, "en-US") },
+                        onClick = { ttsHelper.speak(uiState.input, "en-US") },
                         modifier = Modifier.size(36.dp)
                     ) {
                         AnimatedContent(
@@ -119,23 +119,15 @@ fun TranslatorScreen(
             }
         }
 
-        ActionButton("Translate", "", listOf(Color(0xFF7C4DFF), Color(0xFF448AFF))) {
-            if (input.trim().isEmpty() || !input.trim().matches(Regex("[A-Za-z ]+"))) {
-                Toast.makeText(context, "Please type only english words", Toast.LENGTH_LONG).show()
-            } else {
-                loading = true
-                translationJob?.cancel()
-                translationJob = scope.launch {
-                    try {
-                        result = translation(input)
-                    } finally {
-                        loading = false
-                    }
-                }
+        ActionButton("Translate", "", listOf(Color(0xFF7C4DFF), Color(0xFF448AFF)), translatorViewModel::translate)
+
+        if (uiState.loading) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
             }
         }
 
-        if (result.isNotEmpty()) {
+        if (uiState.result.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -146,13 +138,13 @@ fun TranslatorScreen(
                         Column(Modifier.weight(1f)) {
                             Text("JAPANESE RESULT", color = Color.White.copy(.7f), fontFamily = englishFont, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            Text(result, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = japaneseFont)
+                            Text(uiState.result, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = japaneseFont)
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            IconButton({ result = "" }, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) { Icon(Icons.Default.Backspace, "Clear result", tint = Color.White) }
-                            IconButton({ clipboard.setPrimaryClip(ClipData.newPlainText("translation", result)); Toast.makeText(context, "Text copied to clipboard!", Toast.LENGTH_SHORT).show() }, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) { Icon(Icons.Default.ContentCopy, "Copy translation", tint = Color.White) }
-                            IconButton({ ttsHelper.speak(result, "ja-JP") }, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) {
+                            IconButton(translatorViewModel::clearResult, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) { Icon(Icons.Default.Backspace, "Clear result", tint = Color.White) }
+                            IconButton({ clipboard.setPrimaryClip(ClipData.newPlainText("translation", uiState.result)); translatorViewModel.saveCurrentResult(); Toast.makeText(context, "Text copied to clipboard!", Toast.LENGTH_SHORT).show() }, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) { Icon(Icons.Default.ContentCopy, "Copy translation", tint = Color.White) }
+                            IconButton({ ttsHelper.speak(uiState.result, "ja-JP") }, modifier = Modifier.background(Color.White.copy(0.18f), RoundedCornerShape(50))) {
                                 AnimatedContent(
                                     targetState = ttsHelper.isSpeakingState.value && ttsHelper.speakingLangCode.value == "ja-JP",
                                     transitionSpec = { scaleIn() + fadeIn() togetherWith scaleOut() + fadeOut() },
@@ -166,6 +158,23 @@ fun TranslatorScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (uiState.savedHistory.isNotEmpty()) {
+            Text("SAVED TRANSLATIONS", fontFamily = englishFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            uiState.savedHistory.take(5).forEach { saved ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = if (isDark) Color(0xFF212121) else Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(saved.sourceText, fontFamily = englishFont, color = if (isDark) Color.White else Color.Black)
+                        Text(saved.japaneseText, fontFamily = japaneseFont, fontSize = 20.sp, color = if (isDark) Color.White else Color.Black)
                     }
                 }
             }

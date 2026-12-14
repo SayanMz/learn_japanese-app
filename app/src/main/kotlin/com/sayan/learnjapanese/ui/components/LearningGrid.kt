@@ -19,11 +19,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayan.learnjapanese.data.Entry
+import com.sayan.learnjapanese.data.local.AppDatabase
+import com.sayan.learnjapanese.data.local.LearningRepository
+import com.sayan.learnjapanese.ui.screens.LessonViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sayan.learnjapanese.ui.theme.englishFont
 import com.sayan.learnjapanese.ui.theme.japaneseFont
 
@@ -36,13 +42,19 @@ fun LearningGrid(
     speak: (String) -> Unit,
     prefs: android.content.SharedPreferences,
     categories: Boolean = false,
-    animalIcon: @Composable ((String) -> Unit)? = null
+    animalIcon: @Composable ((String) -> Unit)? = null,
+    repository: LearningRepository? = null,
 ) {
     var selected by remember { mutableStateOf("All") }
-    var learned by remember { mutableStateOf(prefs.getStringSet(key, emptySet())!!.toMutableSet()) }
+    val context = LocalContext.current
+    val lessonRepository = remember(repository, context) { repository ?: LearningRepository(AppDatabase.get(context)) }
+    val lessonViewModel: LessonViewModel = viewModel(factory = LessonViewModel.Factory(lessonRepository, key))
+    val lessonState by lessonViewModel.uiState.collectAsStateWithLifecycle()
+    val learned = lessonState.learnedItems
+    LaunchedEffect(Unit) { lessonRepository.migrateLegacyProgress(prefs, key) }
     val isDark = isSystemInDarkTheme()
 
-    PageTop(title, back, reset = { learned = mutableSetOf(); prefs.edit().remove(key).apply() }) {
+    PageTop(title, back, reset = { lessonViewModel.reset(); prefs.edit().remove(key).apply() }) {
         Column {
             if (categories) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(10.dp)) {
@@ -84,7 +96,7 @@ fun LearningGrid(
                     items(entries.filter { selected == "All" || it.group == selected }) { e ->
                         if (animalIcon != null) {
                             val isLearned = learned.contains(e.en)
-                            Box(Modifier.aspectRatio(if (cols == 2) 0.95f else 0.85f).clip(RoundedCornerShape(25.dp)).background(if (isDark) Color(0xFF212121) else Color.White).border(5.dp, if (isLearned) Color.Green else Color.Blue, RoundedCornerShape(25.dp)).clickable { speak(e.jp); learned = (learned + e.en).toMutableSet(); prefs.edit().putStringSet(key, learned).apply() }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.aspectRatio(if (cols == 2) 0.95f else 0.85f).clip(RoundedCornerShape(25.dp)).background(if (isDark) Color(0xFF212121) else Color.White).border(5.dp, if (isLearned) Color.Green else Color.Blue, RoundedCornerShape(25.dp)).clickable { speak(e.jp); lessonViewModel.markLearned(e.en); prefs.edit().putStringSet(key, learned + e.en).apply() }, contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxSize().padding(12.dp)) {
                                     Box(Modifier.size(50.dp).clip(RoundedCornerShape(50)).border(2.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                                         animalIcon(e.en)
@@ -96,8 +108,8 @@ fun LearningGrid(
                         } else {
                             SquareCard(e.en, e.jp, learned.contains(e.jp)) {
                                 speak(e.jp)
-                                learned = (learned + e.jp).toMutableSet()
-                                prefs.edit().putStringSet(key, learned).apply()
+                                lessonViewModel.markLearned(e.jp)
+                                prefs.edit().putStringSet(key, learned + e.jp).apply()
                             }
                         }
                     }

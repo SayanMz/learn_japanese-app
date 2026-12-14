@@ -32,4 +32,11 @@ class TranslateServiceTest {
             assertEquals("Please check your internet connection", translate("hello", server.url("/translate").toString().removeSuffix("/")))
         }
     }
+
+    @Test fun decodesEscapedJapaneseResponse() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("[[[\"\\u3053\\u3093\\u306b\\u3061\\u306f\",\"hello\"]]]"))
+            assertEquals("こんにちは", translate("hello", server.url("/").toString().removeSuffix("/")))
+        }
+    }
 }
